@@ -18,20 +18,31 @@ export function Modal({
   footer?: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  // Callers pass inline onClose arrows, so its identity changes on every
+  // render. Depending on it here re-ran this effect on every keystroke in
+  // the area search, and panelRef.focus() stole focus from the input,
+  // closing the mobile keyboard after each letter. Keep the latest
+  // callback in a ref and run the effect only when the dialog opens.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    panelRef.current?.focus();
+    // Focus the panel only if nothing inside (e.g. an autoFocus search
+    // input) has already claimed focus.
+    if (!panelRef.current?.contains(document.activeElement)) {
+      panelRef.current?.focus();
+    }
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

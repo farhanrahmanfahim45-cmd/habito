@@ -72,6 +72,23 @@ function FitToListings({ listings }: { listings: SpaceListing[] }) {
   return null;
 }
 
+/** Leaflet measures its container once; in a lazy-loaded sheet that can be
+ * before layout settles, leaving blank beige tiles. Re-measure on mount
+ * and on resize. */
+function InvalidateSize() {
+  const map = useMap();
+  useEffect(() => {
+    const fix = () => map.invalidateSize();
+    const t = setTimeout(fix, 50);
+    window.addEventListener("resize", fix);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("resize", fix);
+    };
+  }, [map]);
+  return null;
+}
+
 function TrackViewport({
   onMove,
 }: {
@@ -192,10 +209,11 @@ export function SpaceMap({
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
 
+        <InvalidateSize />
         <FitToListings listings={placed} />
         <TrackViewport
           onMove={(bounds, z) => {

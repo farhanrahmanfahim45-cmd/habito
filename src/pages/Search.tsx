@@ -24,7 +24,7 @@ import { trustLevel } from "@/components/space/badges";
 import { cn } from "@/lib/cn";
 import { displayImage } from "@/lib/localize";
 import { useI18n } from "@/i18n";
-import type { AmenityKey, Geography, SpaceCategory } from "@/types/space";
+import type { AmenityKey, Geography, SpaceCategory, TransactionType } from "@/types/space";
 
 type SortKey = "best-match" | "price-low" | "price-high" | "recent" | "size";
 
@@ -37,6 +37,7 @@ const SORTS: Array<{ value: SortKey; label: string }> = [
 ];
 
 interface Filters {
+  transaction: TransactionType | "all";
   area: string | "all";
   category: SpaceCategory | "all";
   geography: Geography | "all";
@@ -52,6 +53,7 @@ interface Filters {
 const PRICE_CEILING = 150000;
 
 const DEFAULTS: Filters = {
+  transaction: "all",
   area: "all",
   category: "all",
   geography: "all",
@@ -67,24 +69,58 @@ const DEFAULTS: Filters = {
 export default function Search() {
   const { t } = useI18n();
   const [view, setView] = useState<"list" | "map">("list");
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { listings, ready, requirements, hasStatedNeeds, isSaved, toggleSaved, isComparing, toggleCompare } =
     useHabito();
 
-  const [filters, setFilters] = useState<Filters>(DEFAULTS);
-  const [sort, setSort] = useState<SortKey>("best-match");
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...DEFAULTS,
+    transaction: (params.get("transaction") as TransactionType | null) ?? DEFAULTS.transaction,
+    area: params.get("area") ?? DEFAULTS.area,
+    category: (params.get("category") as SpaceCategory | null) ?? DEFAULTS.category,
+    geography: (params.get("geography") as Geography | null) ?? DEFAULTS.geography,
+    priceMax: Number(params.get("priceMax")) || DEFAULTS.priceMax,
+    occupancy:
+      (params.get("occupancy") as Filters["occupancy"] | null) ?? DEFAULTS.occupancy,
+  }));
+  const [sort, setSort] = useState<SortKey>(
+    () => (params.get("sort") as SortKey | null) ?? "best-match",
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Deep links from the homepage rails and category cards.
-  const categoryParam = params.get("category");
-  const geoParam = params.get("geography");
+  // A stated need is a hard constraint, not just a ranking hint: someone who
+  // asked for Rent / Badda / up to ৳14,000 must not be shown sale flats in
+  // other districts as "matches". Seed the filters from the requirements
+  // once, unless the URL already carries explicit filters (shared link wins).
   useEffect(() => {
+    if (!hasStatedNeeds || params.has("transaction") || params.has("area")) return;
     setFilters((f) => ({
       ...f,
-      category: (categoryParam as SpaceCategory) ?? "all",
-      geography: (geoParam as Geography) ?? "all",
+      transaction: requirements.transaction,
+      area: requirements.area || "all",
+      category: requirements.category === "any" ? "all" : requirements.category,
+      priceMax: requirements.budgetMax || f.priceMax,
+      occupancy: requirements.occupancy,
     }));
-  }, [categoryParam, geoParam]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasStatedNeeds]);
+
+  // Keep filter state in the URL so a search can be shared, bookmarked and
+  // refreshed without losing it. Defaults are omitted to keep links short.
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (filters.transaction !== "all") next.set("transaction", filters.transaction);
+    if (filters.area !== "all") next.set("area", filters.area);
+    if (filters.category !== "all") next.set("category", filters.category);
+    if (filters.geography !== "all") next.set("geography", filters.geography);
+    if (filters.priceMax !== PRICE_CEILING) next.set("priceMax", String(filters.priceMax));
+    if (filters.occupancy !== "any") next.set("occupancy", filters.occupancy);
+    if (sort !== "best-match") next.set("sort", sort);
+    if (next.toString() !== params.toString()) {
+      setParams(next, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters, sort]);
 
   const matches = useMemo(() => scoreAll(listings, requirements), [listings, requirements]);
 
@@ -94,7 +130,10 @@ export default function Search() {
       if (filters.area !== "all" && property.area !== filters.area) return false;
       if (filters.category !== "all" && space.category !== filters.category) return false;
       if (filters.geography !== "all" && property.geography !== filters.geography) return false;
-      if (space.transaction === "rent" && space.cost.price > filters.priceMax) return false;
+      if (filters.transaction !== "all" && space.transaction !== filters.transaction) return false;
+      // Budget is total monthly cost where disclosed, not headline rent.
+      const monthly = space.cost.estimatedMonthly ?? space.cost.price;
+      if (space.transaction === "rent" && monthly > filters.priceMax) return false;
       if (filters.availableOnly && (space.availability.status === "occupied" || space.availability.status === "maintenance"))
         return false;
       if (filters.freshOnly && isStale(space.lastUpdated)) return false;
@@ -340,6 +379,7 @@ function NothingYet({ onReset }: { onReset: () => void }) {
 
 function countActive(f: Filters): number {
   let n = 0;
+  if (f.transaction !== "all") n++;
   if (f.area !== "all") n++;
   if (f.category !== "all") n++;
   if (f.geography !== "all") n++;
@@ -368,6 +408,24 @@ function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Fi
           Reset
         </button>
       </div>
+
+      <Group label="Rent or buy">
+        <div className="flex flex-wrap gap-1.5">
+          {([
+            { key: "all", label: "All" },
+            { key: "rent", label: "Rent" },
+            { key: "sale", label: "Buy" },
+          ] as const).map((option) => (
+            <Pill
+              key={option.key}
+              active={filters.transaction === option.key}
+              onClick={() => set("transaction", option.key)}
+            >
+              {option.label}
+            </Pill>
+          ))}
+        </div>
+      </Group>
 
       <Group label={t("filter.category")}>
         <div className="flex flex-wrap gap-1.5">
@@ -407,7 +465,7 @@ function FilterPanel({ filters, onChange }: { filters: Filters; onChange: (f: Fi
           onChange={(e) => set("priceMax", Number(e.target.value))}
           className="w-full accent-aqua-600"
         />
-        <p className="mt-1 text-xs text-muted">Sale listings aren't filtered by this.</p>
+        <p className="mt-1 text-xs text-muted">Applies to total monthly cost for rentals.</p>
       </Group>
 
       <Group label={t("filter.whoCanLive")}>
