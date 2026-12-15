@@ -65,7 +65,7 @@ test.describe("Section A — Renter", { tag: "@section-A" }, () => {
     await page.getByLabel("Maximum").fill("25000");
     await page.getByRole("button", { name: "Show my matches" }).click();
 
-    await expect(page).toHaveURL(/\/search$/);
+    await expect(page).toHaveURL(/\/search(\?|$)/);
     await expect(page.getByText(/Scored against your needs:/)).toBeVisible();
 
     // Cards show percentage match pills

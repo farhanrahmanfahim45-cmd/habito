@@ -24,6 +24,24 @@ import { useI18n } from "@/i18n";
 const CATEGORIES = Object.keys(CATEGORY_STYLE) as SpaceCategory[];
 const STEPS = ["What", "Where", "Details", "Included", "Photos", "Price", "Review"];
 
+/** A publish that never settles must fail loudly, not spin forever. */
+async function withTimeout<T>(promise: Promise<T>, ms = 25_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("This is taking too long. Check your connection and try again.")),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Guided listing flow. The Details step asks different questions per category —
  * a garage is never asked how many bedrooms it has.
@@ -167,8 +185,19 @@ export default function ListSpace() {
   };
 
   const saveEdit = async () => {
-    if (!existing) return;
+    if (!existing || saving) return;
     setSaving(true);
+    try {
+      await withTimeout(saveEditInner());
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Could not save. Please try again.", "info");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveEditInner = async () => {
+    if (!existing) return;
 
     const disclosed = serviceCharge !== "" && utilities !== "";
     await db.updateSpace(existing.id, {
@@ -196,7 +225,6 @@ export default function ListSpace() {
     });
 
     await refresh();
-    setSaving(false);
     notify(t("edit.saved"));
     navigate(`/space/${existing.id}`);
   };
@@ -208,7 +236,21 @@ export default function ListSpace() {
    * a draft the owner can return to rather than losing everything they typed.
    */
   const publish = async () => {
+    if (saving) return;
     setSaving(true);
+    try {
+      await withTimeout(publishInner());
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Publishing failed. Your details are still here — please try again.",
+        "info",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publishInner = async () => {
     const areaMeta = AREAS.find((a) => a.name === area)!;
 
     let targetId = propertyId;
@@ -269,7 +311,6 @@ export default function ListSpace() {
     });
 
     await refresh();
-    setSaving(false);
     navigate(`/space/${created.id}`);
   };
 
