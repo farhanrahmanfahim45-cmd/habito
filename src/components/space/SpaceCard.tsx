@@ -85,7 +85,7 @@ export function SpaceCard({
   return (
     <article
       className={cn(
-        "group lift relative flex flex-col overflow-hidden rounded-card bg-surface",
+        "group lift @container relative flex flex-col overflow-hidden rounded-card bg-surface shadow-card",
         "ring-1 ring-hairline",
         "focus-within:ring-2 focus-within:ring-aqua-600",
         occupied && "opacity-75",
@@ -125,7 +125,7 @@ export function SpaceCard({
                 aria-pressed={comparing}
                 onClick={() => onToggleCompare(space.id)}
                 className={cn(
-                  "press rounded-full p-2 backdrop-blur-sm transition-colors",
+                  "press grid size-11 place-items-center rounded-full backdrop-blur-sm transition-colors",
                   comparing ? "bg-aqua-600 text-white" : "bg-surface/90 text-ink-soft hover:bg-surface",
                 )}
               >
@@ -138,16 +138,16 @@ export function SpaceCard({
                 aria-label={saved ? `Remove ${spaceName(space, language)} from saved` : `Save ${spaceName(space, language)}`}
                 aria-pressed={saved}
                 onClick={() => onToggleSave(space.id)}
-                className="rounded-full bg-surface/90 p-2 text-ink-soft backdrop-blur-sm transition-colors hover:bg-surface hover:text-aqua-700"
+                className="press grid size-11 place-items-center rounded-full bg-surface/90 text-ink-soft backdrop-blur-sm transition-colors hover:bg-surface hover:text-aqua-700"
               >
-                <Bookmark size={15} className={cn(saved && "fill-aqua-600 text-aqua-600")} aria-hidden />
+                <Bookmark size={16} className={cn(saved && "pop fill-aqua-600 text-aqua-600")} aria-hidden />
               </button>
             )}
           </div>
         </div>
 
         <div className="absolute inset-x-3.5 bottom-3">
-          <p className="font-display text-xl font-bold leading-none text-white tnum">
+          <p className="font-display text-xl font-bold leading-none text-white tnum @sm:text-2xl">
             {isSale ? money(space.cost.price) : moneyCompact(space.cost.price)}
             <span className="ml-1 text-sm font-medium text-white/75">
               {isSale ? "" : t("transaction.perMonth")}
@@ -163,12 +163,14 @@ export function SpaceCard({
           </p>
         </div>
 
-        <span className="pointer-events-none absolute bottom-3 right-3.5 rounded bg-ink/55 px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-white/90">
-          {t("misc.demo")}
-        </span>
+        {space.synthetic && (
+          <span className="pointer-events-none absolute bottom-3 right-3.5 rounded bg-ink/55 px-1.5 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-white/90">
+            {t("misc.demo")}
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3.5">
+      <div className="flex flex-1 flex-col gap-2 p-3.5 @sm:p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", cat.chip)}>
             {t(`type.${space.spaceType}` as never)}
@@ -200,14 +202,14 @@ export function SpaceCard({
 
         {space.transaction === "rent" &&
           (space.cost.estimatedMonthly ? (
-            <p className="text-[0.8125rem] text-muted tnum">
+            <p className="text-sm font-semibold text-ink-soft tnum">
               {t("misc.aboutAllIn", { price: money(space.cost.estimatedMonthly) })}
             </p>
           ) : (
             <p className="text-[0.8125rem] font-medium text-warn-700">{t("misc.fullCostNotListed")}</p>
           ))}
 
-        <div className="mt-auto hidden items-center gap-2 border-t border-hairline pt-2.5 sm:flex">
+        <div className="mt-auto flex items-center gap-2 border-t border-hairline pt-2.5">
           <TrustBadge verification={space.verification} compact />
           <span
             className={cn(
