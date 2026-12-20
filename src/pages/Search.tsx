@@ -199,7 +199,7 @@ export default function Search() {
           </aside>
 
           <div>
-            <div className="mb-5 flex flex-wrap items-center gap-3">
+            <div className="sticky top-16 z-30 mb-5 flex flex-wrap items-center gap-3 rounded-card bg-ivory/90 px-3 py-2.5 ring-1 ring-hairline backdrop-blur-md lg:top-20">
               <p className="text-sm tnum text-muted">
                 {ready ? `${results.length} ${results.length === 1 ? "space" : "spaces"}` : "Loading…"}
               </p>
@@ -256,6 +256,29 @@ export default function Search() {
                 </Button>
               </div>
             </div>
+
+            {activeCount > 0 && (
+              <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Active filters">
+                {filters.transaction !== "all" && (
+                  <FilterChip label={filters.transaction === "rent" ? "Rent" : "Buy"} onClear={() => setFilters({ ...filters, transaction: "all" })} />
+                )}
+                {filters.area !== "all" && (
+                  <FilterChip label={filters.area} onClear={() => setFilters({ ...filters, area: "all" })} />
+                )}
+                {filters.category !== "all" && (
+                  <FilterChip label={CATEGORY_STYLE[filters.category].label} onClear={() => setFilters({ ...filters, category: "all" })} />
+                )}
+                {filters.priceMax !== PRICE_CEILING && (
+                  <FilterChip label={`Up to ${money(filters.priceMax)}`} onClear={() => setFilters({ ...filters, priceMax: PRICE_CEILING })} />
+                )}
+                {filters.occupancy !== "any" && (
+                  <FilterChip label={filters.occupancy} onClear={() => setFilters({ ...filters, occupancy: "any" })} />
+                )}
+                <button type="button" onClick={() => setFilters(DEFAULTS)} className="press rounded-full px-2.5 py-1.5 text-xs font-bold text-aqua-700 hover:bg-aqua-50">
+                  Clear all
+                </button>
+              </div>
+            )}
 
             {!ready ? (
               <div className="stagger grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -357,6 +380,17 @@ export default function Search() {
         <FilterPanel filters={filters} onChange={setFilters} />
       </Modal>
     </>
+  );
+}
+
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-ink py-1 pl-3 pr-1 text-xs font-semibold capitalize text-ivory">
+      {label}
+      <button type="button" onClick={onClear} aria-label={`Remove ${label} filter`} className="press grid size-6 place-items-center rounded-full hover:bg-white/20">
+        ×
+      </button>
+    </span>
   );
 }
 

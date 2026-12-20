@@ -63,21 +63,22 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="sheet relative max-h-[88vh] w-full overflow-y-auto overscroll-contain rounded-t-card bg-surface pb-[env(safe-area-inset-bottom)] sm:max-w-lg sm:rounded-card sm:pb-0"
+        className="sheet relative max-h-[85dvh] w-full overflow-y-auto overscroll-contain rounded-t-sheet bg-surface pb-[env(safe-area-inset-bottom)] shadow-sheet sm:max-w-lg sm:rounded-card sm:pb-0"
       >
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-hairline-strong sm:hidden" aria-hidden />
         <div className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
           <h2 className="font-display text-lg font-bold text-ink">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="-m-1 rounded p-1 text-muted hover:bg-ivory-deep hover:text-ink"
+            className="press grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-ivory-deep hover:text-ink"
           >
             <X size={18} />
           </button>
         </div>
         <div className="px-5 py-4">{children}</div>
-        {footer && <div className="border-t border-hairline px-5 py-4">{footer}</div>}
+        {footer && <div className="sticky bottom-0 border-t border-hairline bg-surface px-5 py-4">{footer}</div>}
       </div>
     </div>,
     document.body,
