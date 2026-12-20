@@ -47,6 +47,29 @@
   --color-danger-600: #a33c2b;
 
   --radius-card: 1.25rem;
+  --radius-sheet: 1.5rem;
+  --radius-chip: 999px;
+
+  /* Fluid type — one scale, no breakpoint jumps. */
+  --text-display: clamp(2rem, 1.4rem + 3vw, 3.5rem);
+  --text-title: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --text-lead: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+
+  /* Elevation — soft, ink-tinted, never pure black. */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px -12px rgb(16 24 40 / 0.14);
+  --shadow-lift: 0 12px 28px -12px rgb(16 24 40 / 0.18);
+  --shadow-sheet: 0 -12px 40px -12px rgb(16 24 40 / 0.28);
+
+  /* Derived tints from brand tokens (OKLCH mixing keeps hue honest). */
+  --color-aqua-tint: color-mix(in oklch, var(--color-aqua-400) 14%, white);
+  --color-mint-tint: color-mix(in oklch, var(--color-mint) 35%, white);
+  --color-sun-tint: color-mix(in oklch, var(--color-sun) 30%, white);
+  --color-coral-tint: color-mix(in oklch, var(--color-coral) 18%, white);
+
+  /* Motion tokens — durations/easings named once, used everywhere. */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 @layer base {
@@ -84,8 +107,6 @@
      someone about to spend a month's rent wants to feel. */
 
   :root {
-    --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
     --dur-fast: 160ms;
     --dur-base: 260ms;
     --dur-slow: 420ms;
@@ -115,7 +136,29 @@
 
   .rise { animation: rise-in var(--dur-base) var(--ease-out-quint) both; }
   .fade { animation: fade-in var(--dur-base) var(--ease-in-out-soft) both; }
-  .sheet { animation: sheet-up var(--dur-base) var(--ease-out-quint) both; }
+
+  /* Sheets/modals enter with @starting-style — no JS animation state.
+     Browsers without it simply show the sheet, which is fine. */
+  .sheet {
+    transition:
+      opacity var(--dur-base) var(--ease-out-quint),
+      transform var(--dur-base) var(--ease-out-quint);
+  }
+  @starting-style {
+    .sheet { opacity: 0; transform: translateY(16px); }
+  }
+
+  /* Save/compare acknowledgement — transform only, spring overshoot small. */
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+  }
+  .pop { animation: pop var(--dur-base) var(--ease-spring) both; }
+
+  /* Route crossfade where View Transitions are supported; instant elsewhere. */
+  ::view-transition-old(root) { animation: fade-in 160ms var(--ease-in-out-soft) reverse both; }
+  ::view-transition-new(root) { animation: fade-in 240ms var(--ease-in-out-soft) both; }
 
   /* Lists stagger, but only the first handful — past about eight items the
      delay stops reading as craft and starts reading as lag. */
@@ -226,18 +269,10 @@
       radial-gradient(40rem 24rem at 60% 34%, rgb(201 196 245 / 0.28), transparent 65%);
   }
 
-  .rise { animation: rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: none; }
-  }
-
   .hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .hide-scrollbar::-webkit-scrollbar { display: none; }
 
   @media (prefers-reduced-motion: reduce) {
-    .rise { animation: none; }
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
