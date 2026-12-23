@@ -18,6 +18,7 @@ import type {
 } from "@/types/space";
 import { PhotoUploader } from "@/components/space/PhotoUploader";
 import { money } from "@/lib/format";
+import { PAYMENTS_ENABLED } from "@/lib/flags";
 import { cn } from "@/lib/cn";
 import { useI18n } from "@/i18n";
 
@@ -106,11 +107,14 @@ export default function ListSpace() {
   const selectedArea = AREAS.find((a) => a.name === area);
 
   // What it costs to publish this, and how much of the free allowance is left.
+  // Free launch (payments flag off): never even ask the backend for a fee.
   useEffect(() => {
+    if (!PAYMENTS_ENABLED) return;
     void db.listingFee(category).then(setFee);
   }, [category]);
 
   useEffect(() => {
+    if (!PAYMENTS_ENABLED) return;
     if (propertyId === "new") {
       setAllowance({ used: 0, hasPlan: false });
       return;
@@ -230,10 +234,10 @@ export default function ListSpace() {
   };
 
   /**
-   * Publishing is where the fee is taken.
-   *
-   * The space is created first and paid for second, so a failed payment leaves
-   * a draft the owner can return to rather than losing everything they typed.
+   * Publishing. Free during launch: no fee is taken and Habito never touches
+   * money (see lib/flags). If payments are ever enabled, the space is created
+   * first and paid for second, so a failed payment leaves a draft the owner
+   * can return to rather than losing everything they typed.
    */
   const publish = async () => {
     if (saving) return;
@@ -723,9 +727,18 @@ export default function ListSpace() {
 
           {step === 6 && (
             <Step title={t("list.review")}>
+              {/* Free launch: say so plainly, with the never-touch-money line.
+                  No fee card, no allowance, no plan upsell. */}
+              {!editing && !PAYMENTS_ENABLED && (
+                <div className="mb-5 rounded-card bg-aqua-50 p-4 ring-1 ring-aqua-200">
+                  <p className="font-display font-bold text-aqua-700">{t("fee.freeLaunchTitle")}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-soft">{t("fee.freeLaunchBody")}</p>
+                </div>
+              )}
+
               {/* The fee, and what it buys. Shown before the summary so it is
                   never a surprise at the moment of pressing publish. */}
-              {!editing && fee !== null && allowance !== null && (
+              {!editing && PAYMENTS_ENABLED && fee !== null && allowance !== null && (
                 <div className="mb-5 rounded-card bg-aqua-50 p-4 ring-1 ring-aqua-200">
                   {allowance.used < 3 || allowance.hasPlan ? (
                     <>
@@ -830,7 +843,7 @@ export default function ListSpace() {
                   ? t("action.publishing")
                   : editing
                     ? t("action.saveChanges")
-                    : !editing && fee !== null && allowance !== null && allowance.used < 3
+                    : PAYMENTS_ENABLED && !editing && fee !== null && allowance !== null && allowance.used < 3
                       ? t("fee.pay")
                       : t("action.publish")}
               </Button>

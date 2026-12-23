@@ -1,10 +1,12 @@
 /*
  * Rent ledger and receipts.
  *
- * Withdrawn from the product: Habito charges for listings rather than taking
- * a cut of rent, so this page is not reachable and is not in the navigation.
- * The code, the migrations and the database guards are kept because they work
- * and were tested, and because rent collection is a Year-2 route once a legal
+ * Withdrawn from the product: this page is not reachable and is not in the
+ * navigation. Habito charges nothing during launch and never touches money
+ * (see lib/flags); with payments off this page is record-keeping only — no
+ * Pay buttons, no payment modal, no sandbox payment copy. The code, the
+ * migrations and the database guards are kept because they work and were
+ * tested, and because rent collection is a possible later route once a legal
  * entity exists. Re-add the route in AppRoutes to bring it back.
  */
 
@@ -19,6 +21,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { money, longDate } from "@/lib/format";
+import { PAYMENTS_ENABLED } from "@/lib/flags";
 import type { RentInvoice } from "@/types/space";
 import { cn } from "@/lib/cn";
 
@@ -110,12 +113,18 @@ export default function Rent() {
       <PageHeader title={t("rent.title")} lead={t("rent.lead")} />
 
       <div className="container-page max-w-3xl py-6 md:py-10">
-        {/* The sandbox has to be unmissable. A payment screen that looks real
-            but isn't is exactly the kind of thing that misleads people. */}
-        <p className="mb-5 flex items-start gap-2.5 rounded-card bg-warn-100 p-4 text-sm leading-relaxed text-warn-700">
-          <FlaskConical size={16} className="mt-0.5 shrink-0" aria-hidden />
-          {t("rent.sandboxNotice")}
-        </p>
+        {PAYMENTS_ENABLED ? (
+          /* The sandbox has to be unmissable. A payment screen that looks real
+             but isn't is exactly the kind of thing that misleads people. */
+          <p className="mb-5 flex items-start gap-2.5 rounded-card bg-warn-100 p-4 text-sm leading-relaxed text-warn-700">
+            <FlaskConical size={16} className="mt-0.5 shrink-0" aria-hidden />
+            {t("rent.sandboxNotice")}
+          </p>
+        ) : (
+          <p className="mb-5 rounded-card bg-aqua-50 p-4 text-sm leading-relaxed text-aqua-700 ring-1 ring-aqua-200">
+            {t("rent.recordOnly")}
+          </p>
+        )}
 
         {invoices === null ? (
           <div className="space-y-3">
@@ -202,9 +211,9 @@ export default function Rent() {
         )}
       </div>
 
-      {/* Payment confirmation */}
+      {/* Payment confirmation — only exists when payments are enabled. */}
       <Modal
-        open={paying !== null}
+        open={PAYMENTS_ENABLED && paying !== null}
         onClose={() => setPaying(null)}
         title={t("rent.payTitle")}
         footer={
@@ -340,7 +349,7 @@ function InvoiceRow({
       <p className="font-display text-lg font-bold tnum text-ink">{money(i.amount)}</p>
 
       <div className="flex gap-2">
-        {open && !i.youAreOwner && (
+        {PAYMENTS_ENABLED && open && !i.youAreOwner && (
           <Button size="sm" disabled={busy} onClick={onPay}>
             {t("rent.pay")}
           </Button>
